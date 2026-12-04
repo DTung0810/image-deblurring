@@ -3,6 +3,7 @@
 import hashlib
 import random
 import shutil
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -515,14 +516,25 @@ class Trainer:
         self.scheduler.step()
         state["completed_epochs"] = epoch
         state["epoch_record"] = self._epoch_record(epoch, lr_used)
-        if epoch % self.budget["evaluation_every"] == 0:
+        evaluation_due = epoch % self.budget["evaluation_every"] == 0
+        refresh_curves = (
+            not evaluation_due
+            and epoch % self.machine["monitoring"]["curve_refresh_every_epochs"] == 0
+        )
+        if evaluation_due:
             state["phase"] = EVAL_PENDING
-            self.commit()
         else:
             self._publish_epoch()
-            if epoch % self.machine["monitoring"]["curve_refresh_every_epochs"] == 0:
-                self.commit()
-                self._plot()
+        if evaluation_due or refresh_curves:
+            self.commit()
+        if self.recipe["mode"] == "formal" and epoch % 20 == 0:
+            print(
+                f"epoch {epoch}/{self.budget['epochs']} done",
+                file=sys.stderr,
+                flush=True,
+            )
+        if refresh_curves:
+            self._plot()
 
     def _publish_epoch(self, evaluation_seconds=None):
         state = self.state
@@ -607,6 +619,15 @@ class Trainer:
         state["pending_checkpoint"] = None
         self._publish_epoch(summary["evaluation_seconds"])
         self.commit()
+        if self.recipe["mode"] == "formal":
+            psnr = decode_score(score)
+            display = f"{psnr:.4f} dB" if psnr is not None else "unavailable"
+            suffix = "" if summary["benchmark_valid"] else " (completed_invalid)"
+            print(
+                f"epoch {epoch}/{self.budget['epochs']} GoPro PSNR: {display}{suffix}",
+                file=sys.stderr,
+                flush=True,
+            )
         self.history.evaluation(summary, epoch, best)
         self._plot()
 
