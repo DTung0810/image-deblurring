@@ -1,0 +1,13 @@
+checkpoint:
+  every_n_updates: 100
+  every_n_seconds: 300
+  keep_recent: 3
+monitoring:
+  tensorboard_enabled: true
+  tensorboard_step_interval: 20
+  curve_refresh_every_epochs: 10
+  export_png: true
+  export_svg: true
+session:
+  max_seconds: null
+  stop_grace_seconds: 120

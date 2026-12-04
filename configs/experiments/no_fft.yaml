@@ -1,0 +1,2 @@
+extends: baseline
+training: {lambda_fft: 0.0}

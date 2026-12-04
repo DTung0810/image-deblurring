@@ -1,0 +1,19 @@
+paper:
+  doi: 10.3390/electronics15225346
+  url: https://doi.org/10.3390/electronics15225346
+  local: diconat_model_paper.pdf
+datasets:
+  gopro: https://seungjunnah.github.io/Datasets/gopro.html
+  hide: https://github.com/joanshen0508/HA_deblur
+implementations:
+  xydeblur: https://github.com/Seowon-Ji/XYDeblur/tree/6507a61a111616de96fd32020340b001453280dc
+  dual_attention_xydeblur: https://github.com/tlswltn8883/Dual-Attention-XYDeblur-Attention-Guided-Divide-and-Conquer-Strategy-for-Image-Deblurring/tree/ee2f6cb54babd564b7e94b71494bfae71fddc7f8
+  deblurdinat: https://github.com/HanzhouLiu/DeblurDiNAT/tree/134afc16837c5b14fc540effb98e4f22d1
+  natten: https://github.com/SHI-Labs/NATTEN/tree/3b54c76185904f3cb59a49fff7bc044e4513d106
+  piq: https://github.com/photosynthesis-team/piq/tree/v0.8.0
+  ssim: https://www.cns.nyu.edu/~lcv/ssim/
+  vif: https://live.ece.utexas.edu/research/Quality/VIF.htm
+environment:
+  torch: https://pytorch.org/get-started/previous-versions/#v280
+  uv: https://docs.astral.sh/uv/
+  wsl: https://learn.microsoft.com/en-us/windows/wsl/

@@ -1,0 +1,8 @@
+experiment,dataset,psnr,ssim,ms_ssim,vif,mse,source_location,source_url
+baseline,gopro,32.86,0.9603,0.9765,0.5970,41.33,Table 1/8,https://doi.org/10.3390/electronics15225346
+baseline,hide,30.66,0.9365,0.9670,0.5328,74.58,Table 2,https://doi.org/10.3390/electronics15225346
+rotation0,gopro,31.57,0.9495,0.9697,0.5543,57.82,Table 8,https://doi.org/10.3390/electronics15225346
+one_stage,gopro,32.09,0.9541,0.9720,0.5751,49.60,Table 6/8,https://doi.org/10.3390/electronics15225346
+no_bottleneck,gopro,32.78,0.9602,0.9779,0.5959,41.95,Table 8,https://doi.org/10.3390/electronics15225346
+attention_swap,gopro,31.61,0.9503,0.9694,0.5606,55.18,Table 7,https://doi.org/10.3390/electronics15225346
+no_fft,gopro,32.03,0.9549,0.9747,0.5731,50.16,Table 8,https://doi.org/10.3390/electronics15225346

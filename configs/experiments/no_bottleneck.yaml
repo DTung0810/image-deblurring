@@ -1,0 +1,2 @@
+extends: baseline
+model: {bottleneck_fusion: none}
