@@ -111,9 +111,9 @@ Neighborhood có 3 × 3 điểm lấy mẫu, local/dilated blocks xen kẽ. DMFN
 
 Theo Eq.19–22, hai residual sub-block được diễn tả bằng `z_tilde = z + A_delta(LN(z)) * G(LN(z))` rồi `z_out = z_tilde + DMFN(LN(z_tilde))`. Dấu * ở đây là nhân element-wise. Gate G dùng global average pooling → Conv1D → sigmoid; kernel Conv1D còn phải chốt tại A03. Thứ tự này được chọn có ghi nhận mâu thuẫn Figure 2 tại A02. [P1] (Equations 19–22, p.8)
 
-### 2.3. Training protocol tham chiếu
+### 2.3. Protocol training và evaluation
 
-| Trường | Giá trị theo paper |
+| Trường | Giá trị |
 |---|---|
 | GoPro train / test | 2103 / 1111 cặp ảnh |
 | HIDE test | 2025 cặp ảnh; đánh giá cross-dataset |
@@ -131,7 +131,7 @@ Theo Eq.19–22, hai residual sub-block được diễn tả bằng `z_tilde = z
 | LR schedule | Giảm một nửa sau mỗi 500 epochs |
 | Loss | Mean pixel L1 + 0.1 × mean complex FFT difference modulus |
 | FFT | fft2 trên hai trục không gian, norm=backward |
-| Evaluation trong training | Mỗi 100 epochs; 1111 ảnh GoPro, native resolution, batch 1 |
+| Evaluation trong training | Formal đánh giá mỗi 200 epoch theo cấu hình dự án, trên 1111 ảnh GoPro ở độ phân giải gốc, batch 1 |
 | Best selection | Mean GoPro PSNR cao nhất; nếu bằng nhau chọn epoch sau |
 | HIDE | Dùng checkpoint được chọn trên GoPro; không fine-tune, không chọn lại bằng HIDE |
 | Framework tác giả | PyTorch 2.8.0, CUDA 12.8; một RTX 4090 |
@@ -938,10 +938,10 @@ diconat-reproduction/
 | `tests/test_metrics.py` | Viết khi triển khai | Metric fixtures, clipping, SSIM3D, VIF rounding, MSE scale, mean per-image; chống thay metric bằng hàm mặc định. |
 | `tests/test_data_resume.py` | Viết khi triển khai | Golden ID NFC/UTF-8, reject ID trùng và byte/hash sai; permutation/crops không đổi sau restart, prefetch/worker counts, paired transform, batch cuối 3 mẫu. |
 | `tests/test_training_resume.py` | Viết khi triển khai | Hai process A/B continuous vs resumed trên model/backend thật; so sánh states/loss/output; nhiều điểm ngắt. |
-| `tests/test_protocol_boundaries.py` | Viết khi triển khai | Epoch finalize, LR milestone, eval pending, tie kể cả PSNR `+∞`, `completed_invalid`, resume sau commit, HIDE khi thiếu best và thiếu 30 mốc hợp lệ. Dùng fixture giảm ngân sách, giữ formal config bất biến. |
+| `tests/test_protocol_boundaries.py` | Viết khi triển khai | Epoch finalize, LR milestone, eval pending, tie kể cả PSNR `+∞`, `completed_invalid`, resume sau commit, HIDE khi thiếu best và thiếu 15 mốc hợp lệ. Dùng fixture giảm ngân sách, giữ formal config bất biến. |
 | `tests/test_checkpoint_commit.py` | Viết khi triển khai | Fault injection trước/sau publish pointer, crash giữa commit state sau evaluation và cập nhật best pointer, checksum hỏng, retention giữ protected checkpoints, lock local. |
 | `tests/test_transfer_and_config.py` | Viết khi triển khai | Export/import, strict/migrated classification, data/config mismatch rejection, absolute roots không đổi scientific hash, đủ history sau chuyển máy; fingerprint canonicalization, rejection approval sai hoặc thiếu, snapshots run/attempt được bảo toàn. |
-| `tests/test_reporting_history.py` | Viết khi triển khai | Fixture batch cuối 3 mẫu, partial epoch resume, crash/rollback/replay, duplicate eval, tie best, transfer, missing log, đủ và thiếu 30 mốc GoPro. Verify canonical CSV, PNG/SVG và đường cong 6 models; marker/gap của invalid, reference line paper có nhãn riêng. |
+| `tests/test_reporting_history.py` | Viết khi triển khai | Fixture batch cuối 3 mẫu, partial epoch resume, crash/rollback/replay, duplicate eval, tie best, transfer, missing log, đủ và thiếu 15 mốc GoPro. Verify canonical CSV, PNG/SVG và đường cong 6 models; marker/gap của invalid, reference line paper có nhãn riêng. |
 
 ### 8.13. Thư mục dữ liệu và output trong repo
 
@@ -1374,7 +1374,7 @@ DataLoader/worker seeding dùng generator riêng, tách khỏi RNG của model v
 
 ### 11.5. Epoch cuối, LR và evaluation
 
-Kết thúc epoch: hoàn tất update cuối → đánh dấu finalize pending nếu cần dừng → scheduler step một lần → cập nhật completed_epochs → nếu chia hết 100 thì đặt EVAL_PENDING.
+Kết thúc epoch: hoàn tất update cuối → đánh dấu finalize pending nếu cần dừng → scheduler step một lần → cập nhật completed_epochs → nếu đến mốc đánh giá theo mode thì đặt EVAL_PENDING. Formal đánh giá mỗi 200 epoch.
 
 Epoch 1–500 dùng `1e-4`, 501–1000 dùng `5e-5`, 1001–1500 dùng `2.5e-5`, 1501–2000 dùng `1.25e-5`, 2001–2500 dùng `6.25e-6`, 2501–3000 dùng `3.125e-6`. Scheduler chỉ step tại finalize epoch.
 
@@ -1551,7 +1551,7 @@ VIF có thể>1; không clamp[0,1]. Không thay bằng `piq.vif_p`: PIQ chỉ đ
 
 ### 12.3. GoPro checkpoint selection
 
-Mỗi 100 completed epochs, đánh giá đầy đủ 1111 ảnh. Phiên bản đầu lưu đủ năm metrics ở mỗi lần full evaluation để đối chiếu paper dễ dàng; PSNR là metric duy nhất dùng chọn best. Quyết định lưu cả năm ở mọi mốc là thiết kế dự án, có chi phí evaluation tương ứng.
+Ở chế độ formal, đánh giá đủ 1111 ảnh GoPro sau mỗi 200 epoch đã hoàn tất, đến hết epoch 3000. Phiên bản đầu lưu đủ năm metrics ở mỗi lần full evaluation để đối chiếu paper dễ dàng; PSNR là metric duy nhất dùng chọn best. Quyết định lưu cả năm ở mọi mốc là thiết kế dự án, có chi phí evaluation tương ứng.
 
 Evaluator ghi độc lập `all_images_processed`, `benchmark_valid` và `status`. Mỗi record đi qua preprocessing/inference/metrics đúng một lần trong lần đánh giá đang chạy. Ba trạng thái dùng cho scheduled evaluation:
 
@@ -1609,9 +1609,9 @@ Loss paper = mean L1 + lambda × mean modulus complex FFT difference. Với `no_
 
 ### 12.7. Evaluation history và model selection
 
-Formal GoPro đánh giá mỗi 100 epochs như paper: 100, 200, ..., 3000 (30 điểm thực nếu hoàn tất), mỗi lần đủ 1111 ảnh. `evaluation_history.csv`: experiment/run_id, epoch, global_step, checkpoint_id, evaluation_id, dataset_hash, protocol_hash, num_images, psnr, ssim, ms_ssim, vif, mse, best_psnr_so_far, best_checkpoint_id, best_epoch, cumulative_train_seconds, cumulative_gpu_allocated_seconds_at_eval, evaluation_seconds, status. Canonical evaluation history gồm các mốc `completed_valid` và `completed_invalid` đã commit; có cột `all_images_processed`, `benchmark_valid` và `diagnostic_reason`. Chỉ `completed_valid` tham gia chọn best hoặc đếm 30 mốc hợp lệ. Nếu re-evaluate checkpoint ở môi trường khác hoặc đo thêm ngoài lịch, lưu evaluation riêng với purpose/reason; không tự thay lịch sử formal hay best. Giữ mọi summary theo mốc ngay cả khi model weights lịch sử được dọn theo retention đã quy định.
+Formal đánh giá đủ 1111 ảnh GoPro ở các epoch 200, 400, …, 3000, tổng cộng 15 mốc. `evaluation_history.csv`: experiment/run_id, epoch, global_step, checkpoint_id, evaluation_id, dataset_hash, protocol_hash, num_images, psnr, ssim, ms_ssim, vif, mse, best_psnr_so_far, best_checkpoint_id, best_epoch, cumulative_train_seconds, cumulative_gpu_allocated_seconds_at_eval, evaluation_seconds, status. Canonical evaluation history gồm các mốc `completed_valid` và `completed_invalid` đã commit; có cột `all_images_processed`, `benchmark_valid` và `diagnostic_reason`. Chỉ `completed_valid` tham gia chọn best hoặc đếm 15 mốc hợp lệ. Nếu re-evaluate checkpoint ở môi trường khác hoặc đo thêm ngoài lịch, lưu evaluation riêng với purpose/reason; không tự thay lịch sử formal hay best. Giữ mọi summary theo mốc ngay cả khi model weights lịch sử được dọn theo retention đã quy định.
 
-HIDE chỉ đánh giá cuối bằng GoPro-selected checkpoint, không có HIDE curve theo epoch trong formal protocol. Không dùng HIDE để chọn epoch. Không nội suy ra 3000 điểm PSNR/SSIM; có thể nối các điểm thật bằng đoạn thẳng như guide, dùng marker và caption `evaluation every 100 epochs`. Với scheduled `completed_invalid`, vẽ marker chẩn đoán trên trục epoch, để ô trống cho metric không xác định và ngắt đường dữ liệu chính thức tại mốc ấy. Các giá trị đo được lưu trong CSV kèm cờ invalid và không nối qua gap. Điểm evaluation epoch 0 chỉ có nếu thực sự đo và phải tách khỏi protocol. Paper công bố best PSNR, không cung cấp convergence sequence; không đặt giá trị best paper vào epoch 3000 như thể tác giả đo tại epoch đó. Nếu vẽ reference line, ghi `paper reported best` và không suy ra selected epoch.
+HIDE chỉ đánh giá cuối bằng GoPro-selected checkpoint, không có HIDE curve theo epoch trong formal protocol. Không dùng HIDE để chọn epoch. Không nội suy ra 3000 điểm PSNR/SSIM; có thể nối các điểm thật bằng đoạn thẳng như guide, dùng marker và caption `evaluation every 200 epochs`. Với scheduled `completed_invalid`, vẽ marker chẩn đoán trên trục epoch, để ô trống cho metric không xác định và ngắt đường dữ liệu chính thức tại mốc ấy. Các giá trị đo được lưu trong CSV kèm cờ invalid và không nối qua gap. Điểm evaluation epoch 0 chỉ có nếu thực sự đo và phải tách khỏi protocol. Paper công bố best PSNR, không cung cấp convergence sequence; không đặt giá trị best paper vào epoch 3000 như thể tác giả đo tại epoch đó. Nếu vẽ reference line, ghi `paper reported best` và không suy ra selected epoch.
 
 ### 12.8. Canonical history khi stop/resume, rollback và migrate
 
@@ -1633,7 +1633,7 @@ Mỗi run có `reports/curves/` theo §9.2. Xuất PNG (300 dpi cho báo cáo) v
 | loss_fft | Epoch | Mean raw FFT loss nếu được tính; để trống (gap) cho no_fft khi không đo |
 | loss_fft_weighted | Epoch | Lambda × FFT; no_fft=0 |
 | learning_rate | Epoch | LR dùng trong epoch; step plot, log-scale |
-| psnr | Epoch | Mean GoPro PSNR dB, marker mỗi 100 epochs |
+| psnr | Epoch | Mean GoPro PSNR dB, marker mỗi 200 epoch |
 | ssim / ms_ssim | Epoch | Mean GoPro metric; hai hình riêng |
 | vif / mse | Epoch | Mean VIF và MSE trên thang 0–255 squared; hai hình riêng |
 | best_psnr | Epoch | Running best GoPro PSNR, staircase; tie chọn epoch sau |
@@ -1798,7 +1798,7 @@ Tạo lại plots sau khi stop, giữa quá trình training (chỉ đọc commit
 uv run --locked diconat plot --run /persistent/experiments/diconat/formal/baseline/RUN_ID
 ~~~
 
-`plot` không gọi evaluation hoặc train; tạo tất cả CSV/PNG/SVG theo §12.6–12.9. `compare` ở §13.7 tự sinh convergence overlays cho sáu run đã chọn. Có thể chạy lại `plot`/`compare` khi cần, không cần train lại; nếu data history chưa đủ, report partial/missing, không tạo số giả. Kết quả protocol chỉ complete sau 3000 epochs, 30 mốc GoPro `completed_valid` và các yêu cầu cuối tại §14.4.
+`plot` không gọi evaluation hoặc train; tạo tất cả CSV/PNG/SVG theo §12.6–12.9. `compare` ở §13.7 tự sinh convergence overlays cho sáu run đã chọn. Có thể chạy lại `plot`/`compare` khi cần, không cần train lại; nếu data history chưa đủ, report partial/missing, không tạo số giả. Kết quả protocol chỉ complete sau 3000 epochs, 15 mốc GoPro `completed_valid` và các yêu cầu cuối tại §14.4.
 
 ### 13.9. Kiểm thử và định dạng code
 
@@ -1827,7 +1827,7 @@ Các test GPU chỉ chạy khi có GPU được cấp hợp lệ. Formal yêu c�
 | Epoch/LR/eval boundaries | Không step scheduler hai lần, không bỏ evaluation | Cases trước/sau batch cuối và milestone đạt |
 | Checkpoint durability | Kill khi ghi, pointer cũ/mới, checksum và retention | Luôn phục hồi checkpoint committed hợp lệ |
 | Migration | Source dừng, bundle đủ, strict/migrated đúng | Đúng identity/counters, compatibility report |
-| Reporting | Paper vs measured, nguồn run, incomplete status; weighted epoch loss, canonical checkpoint ancestry, 30 GoPro points, PNG/SVG, comparison overlays | Không nhầm số tham chiếu hoặc partial result; crash/replay/transfer không mất hay lặp epoch/steps; test plotting headless |
+| Reporting | Paper vs measured, nguồn run, incomplete status; weighted epoch loss, canonical checkpoint ancestry, 15 GoPro points, PNG/SVG, comparison overlays | Không nhầm số tham chiếu hoặc partial result; crash/replay/transfer không mất hay lặp epoch/steps; test plotting headless |
 | Environment | uv lock, exact pins, CPython build, wheel sources, PIQ/torchvision và Torch-native attention compatibility | Doctor+imports+forward/backward+metric fixtures; approval hash và report cho mỗi execution environment |
 
 Không cần viết nhiều tests chỉ xác nhận function trả đúng hằng số của chính implementation. Ưu tiên những failure mode có thể làm sai kết quả sau một đợt train dài.
@@ -1859,11 +1859,11 @@ Với execution mode deterministic đã được xác minh, đặt equality làm
 ### 14.4. Điều kiện hoàn thành một run
 
 - Đủ 3000 epochs và 1.578.000 optimizer updates nếu recipe gốc không đổi.
-- Đủ 30 scheduled GoPro `completed_valid` thuộc canonical lineage. Mốc `completed_invalid` giữ chẩn đoán nhưng không được tính. Đủ epoch mà thiếu mốc hợp lệ thì training đã kết thúc và protocol chưa đạt.
+- Đủ 15 scheduled GoPro `completed_valid` thuộc canonical lineage. Mốc `completed_invalid` giữ chẩn đoán nhưng không được tính. Đủ epoch mà thiếu mốc hợp lệ thì training đã kết thúc và protocol chưa đạt.
 - Best selection đúng PSNR/tie policy.
 - Final GoPro đủ năm metrics; baseline có thêm HIDE đủ năm metrics.
 - Checkpoint best/latest hợp lệ, báo cáo ghi protocol và assumptions.
-- Formal run có 3000 epoch history rows với counts đúng và 30 scheduled GoPro `completed_valid` rows; PNG/SVG và canonical CSV có source hashes, không duplicate hay bỏ sót; nếu history bị mất phải ghi báo cáo không đạt tiêu chí này. Baseline thêm HIDE final, không thêm HIDE curve.
+- Formal run có 3000 epoch history rows với counts đúng và 15 scheduled GoPro `completed_valid` rows; PNG/SVG và canonical CSV có source hashes, không duplicate hay bỏ sót; nếu history bị mất phải ghi báo cáo không đạt tiêu chí này. Baseline thêm HIDE final, không thêm HIDE curve.
 - Khi sáu run hoàn tất, comparison có bảng kết quả, delta và convergence overlays đủ sáu traces, với timing missing flags nếu cần.
 - Không có hidden override, missing samples hoặc fallback attention chưa khai báo.
 

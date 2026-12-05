@@ -85,6 +85,7 @@ def final_report(run, recipe, state, reasons):
         f"Completed epochs **{state['completed_epochs']}**, optimizer updates **{state['global_step']}**.",
         f"Protocol status **{'incomplete' if reasons else 'complete'}**.",
         "",
+        f"GoPro evaluation interval in completed epochs **{recipe['budget']['evaluation_every']}**.",
         "GoPro uses the stored blur_gamma variant. GoPro test is used for checkpoint selection "
         "and evaluation. HIDE uses the GoPro-selected baseline without fine-tuning.",
         "The five metrics are calculated per image and averaged at native resolution.",

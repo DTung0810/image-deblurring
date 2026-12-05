@@ -75,8 +75,10 @@ def test_perfect_psnr_is_valid_and_json_safe():
 
 def test_formal_completion_requires_all_scheduled_results_and_valid_hide():
     recipe = resolve_recipe("baseline", "formal")
+    assert recipe["budget"]["evaluation_every"] == 200
+    assert recipe["evaluation"]["every_epochs"] == 200
     refs = [
-        {"epoch": epoch, "status": "completed_valid"} for epoch in range(100, 3001, 100)
+        {"epoch": epoch, "status": "completed_valid"} for epoch in range(200, 3001, 200)
     ]
     state = {
         "completed_epochs": 3000,
@@ -91,7 +93,9 @@ def test_formal_completion_requires_all_scheduled_results_and_valid_hide():
     assert protocol_failures(state, recipe, 2103) == []
     assert protocol_failures(state | {"evaluation_refs": refs[:-1]}, recipe, 2103)
     refs[0]["status"] = "completed_invalid"
-    assert "got 29" in protocol_failures(state, recipe, 2103)[0]
+    assert protocol_failures(state, recipe, 2103) == [
+        "Expected 15 valid scheduled GoPro evaluations, got 14"
+    ]
     reasons = protocol_failures(
         state | {"best": None, "hide_evaluation": None}, recipe, 2103
     )

@@ -1,4 +1,3 @@
-every_epochs: 100
 batch_size: 1
 native_resolution: true
 padding: reflect_bottom_right_4

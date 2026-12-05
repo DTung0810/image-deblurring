@@ -230,7 +230,6 @@ def resolve_recipe(experiment, mode):
     evaluation = _require_exact(
         "evaluation/paper.yaml",
         {
-            "every_epochs": 100,
             "batch_size": 1,
             "native_resolution": True,
             "padding": "reflect_bottom_right_4",
@@ -261,7 +260,7 @@ def resolve_recipe(experiment, mode):
     epochs, train_limit, test_limit, cadence = {
         "smoke": (1, 7, 2, 1),
         "pilot": (2, 128, 16, 1),
-        "formal": (3000, None, None, 100),
+        "formal": (3000, None, None, 200),
     }[mode]
     budget = _require_exact(
         f"modes/{mode}.yaml",
@@ -277,7 +276,7 @@ def resolve_recipe(experiment, mode):
         "model": model,
         "data": data,
         "training": train,
-        "evaluation": evaluation,
+        "evaluation": evaluation | {"every_epochs": budget["evaluation_every"]},
         "experiment": experiment,
         "mode": mode,
         "budget": budget,
